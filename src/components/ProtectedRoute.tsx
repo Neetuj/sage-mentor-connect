@@ -1,5 +1,5 @@
 import { useAuth } from '@/hooks/useAuth';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { logger } from '@/lib/logger';
 
 interface ProtectedRouteProps {
@@ -9,6 +9,7 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRouteProps) {
   const { user, isAdmin, isLoading } = useAuth();
+  const location = useLocation();
 
   logger.log('ProtectedRoute state:', { user: !!user, isAdmin, isLoading, requireAdmin });
 
@@ -23,7 +24,7 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
 
   if (!user) {
     logger.log('ProtectedRoute: no user, redirecting to auth');
-    return <Navigate to="/auth" replace />;
+    return <Navigate to={`/auth?next=${encodeURIComponent(location.pathname)}`} replace />;
   }
 
   if (requireAdmin && !isAdmin) {

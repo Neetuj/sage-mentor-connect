@@ -28,6 +28,9 @@ import {
 const adminItems = [
   { title: "Site Controls", url: "/admin/controls", icon: Settings },
   { title: "Submissions", url: "/admin/submissions", icon: FileText },
+  { title: "Tutor Applications", url: "/admin/tutor-applications", icon: GraduationCap },
+  { title: "Hours Requests", url: "/admin/hours-requests", icon: History },
+  { title: "Admin Access", url: "/admin/access", icon: Users },
   { title: "Tutors", url: "/admin/tutors", icon: Users },
   { title: "Seminars", url: "/admin/seminars", icon: Calendar },
   { title: "Schedules", url: "/admin/schedule", icon: ListOrdered },

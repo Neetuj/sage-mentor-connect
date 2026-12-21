@@ -1,0 +1,3 @@
+REVOKE EXECUTE ON FUNCTION public.bootstrap_sage_admin() FROM public,anon,authenticated;
+REVOKE EXECUTE ON FUNCTION public.validate_portal_submission() FROM public,anon,authenticated;
+CREATE OR REPLACE FUNCTION public.is_admin(user_id uuid DEFAULT auth.uid()) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT auth.uid() IS NOT NULL AND $1=auth.uid() AND EXISTS(SELECT 1 FROM public.user_roles r WHERE r.user_id=auth.uid() AND r.role='admin') $$;

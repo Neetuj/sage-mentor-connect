@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { z } from 'zod';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,14 +16,17 @@ export default function Auth() {
   const [fullName, setFullName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'signin' | 'signup'>('signin');
-  const { signIn, signUp, user } = useAuth();
+  const { signIn, signUp, user, isAdmin } = useAuth();
+  const [params] = useSearchParams();
+  const next = params.get('next');
+  const destination = next === '/volunteer-portal' ? next : isAdmin ? '/admin' : '/volunteer-portal';
   const navigate = useNavigate();
 
 useEffect(() => {
     if (user) {
-      navigate('/');
+      navigate(destination);
     }
-  }, [user, navigate]);
+  }, [user, navigate, destination]);
 
   useEffect(() => {
     const hash = window.location.hash;
@@ -52,13 +56,14 @@ useEffect(() => {
     e.preventDefault();
     setIsLoading(true);
 
-    const { error } = await signIn(email, password);
+    if (!z.string().trim().email().max(255).safeParse(email).success || !password || password.length > 200) { toast.error('Enter a valid email and password.'); setIsLoading(false); return; }
+    const { error } = await signIn(email.trim(), password);
 
     if (error) {
       toast.error(error.message);
     } else {
       toast.success('Signed in successfully!');
-      navigate('/');
+      navigate(destination);
     }
 
     setIsLoading(false);
@@ -68,7 +73,8 @@ useEffect(() => {
     e.preventDefault();
     setIsLoading(true);
 
-    const { error } = await signUp(email, password, fullName);
+    if (!z.string().trim().email().max(255).safeParse(email).success || password.length < 6 || password.length > 200) { toast.error('Enter a valid email and a password of at least 6 characters.'); setIsLoading(false); return; }
+    const { error } = await signUp(email.trim(), password);
 
     if (error) {
       toast.error(error.message);
@@ -80,7 +86,7 @@ useEffect(() => {
   };
 
   const handleResend = async () => {
-    if (!email) {
+    if (!z.string().trim().email().max(255).safeParse(email).success) {
       toast.error('Enter your email to resend verification.');
       setActiveTab('signup');
       return;
@@ -145,16 +151,6 @@ useEffect(() => {
             
             <TabsContent value="signup">
               <form onSubmit={handleSignUp} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="signup-name">Full Name</Label>
-                  <Input
-                    id="signup-name"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
                   <Input

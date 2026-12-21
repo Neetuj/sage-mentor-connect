@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UserPlus, GraduationCap, Heart, Mail, Phone, MapPin } from "lucide-react";
 import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import {
   applicationFormSchema,
@@ -19,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
 const GetInvolved = () => {
+  const navigate = useNavigate();
   const [formType, setFormType] = useState("student");
   const [formData, setFormData] = useState({
     firstName: "",
@@ -260,7 +262,7 @@ const GetInvolved = () => {
                         }
                       }, 100);
                     } else if (opportunity.action.toLowerCase().includes("tutor")) {
-                      setFormType("tutor");
+                      navigate("/tutor-apply");
                     } else {
                       setFormType("volunteer");
                     }
@@ -271,6 +273,11 @@ const GetInvolved = () => {
               </CardContent>
             </Card>
           ))}
+        </div>
+
+        <div className="max-w-2xl mx-auto mb-8 flex flex-wrap justify-center gap-3">
+          <Button variant="outline" asChild><Link to="/tutor-apply">Tutor Application</Link></Button>
+          <Button variant="outline" asChild><Link to="/volunteer-portal">Volunteer Hours Portal</Link></Button>
         </div>
 
         {/* Tutoring Request Form */}

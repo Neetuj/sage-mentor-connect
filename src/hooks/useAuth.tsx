@@ -28,46 +28,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          // Fetch user profile
-          setTimeout(async () => {
-            try {
-              const { data: profileData } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', session.user.id)
-                .maybeSingle();
-              
-              setProfile(profileData);
-            } catch (error) {
-              logger.error('Error fetching profile:', error);
-              setProfile(null);
-            }
-          }, 0);
-        } else {
-          setProfile(null);
-        }
-        
-        setIsLoading(false);
+    let active = true;
+    let version = 0;
+    async function refresh() {
+      const current = ++version;
+      const { data: { user: verifiedUser } } = await supabase.auth.getUser();
+      const { data: { session: nextSession } } = await supabase.auth.getSession();
+      if (!active || current !== version) return;
+      if (!verifiedUser) {
+        setUser(null); setSession(null); setProfile(null); setIsAdmin(false); setIsLoading(false); return;
       }
-    );
-
-    // Check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
+      const [{ data: role }, { data: nextProfile }] = await Promise.all([
+        supabase.rpc('is_admin', { user_id: verifiedUser.id }),
+        supabase.from('profiles').select('*').eq('id', verifiedUser.id).maybeSingle(),
+      ]);
+      if (!active || current !== version) return;
+      setUser(verifiedUser); setSession(nextSession); setProfile(nextProfile); setIsAdmin(role === true); setIsLoading(false);
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      setIsLoading(true);
+      // Keep Auth API calls outside the listener's lock.
+      setTimeout(() => { if (active) void refresh(); }, 0);
     });
-
-    return () => subscription.unsubscribe();
+    void refresh();
+    return () => { active = false; ++version; subscription.unsubscribe(); };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -79,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUp = async (email: string, password: string, fullName?: string) => {
-    const redirectUrl = `${window.location.origin}/auth`;
+    const redirectUrl = window.location.origin;
     
     const { error } = await supabase.auth.signUp({
       email,
@@ -97,7 +84,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error };
   };
 
-  const isAdmin = profile?.role === 'admin';
 
   const value = {
     user,
