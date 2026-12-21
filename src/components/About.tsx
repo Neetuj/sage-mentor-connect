@@ -17,7 +17,7 @@ const About = () => {
       name: "Isabel Conejo",
       role: "Cofounder & President",
       school: "Bellevue High School, WA",
-      expertise: "Mechanical & Industrial",
+      expertise: "Mechanical and Aerospace Engineering",
       bio: "Originally from Manhattan, New York, Isa was raised in Madrid, Spain from the age of ten. She is interested in machine design and manufacturing, 3D modeling and simulation and systems optimization. She enjoys singing, rock climbing and thinking every dog she meets is her new best friend.",
     },
     {
