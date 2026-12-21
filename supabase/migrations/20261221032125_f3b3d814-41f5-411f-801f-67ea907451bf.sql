@@ -1,0 +1,55 @@
+CREATE TABLE public.user_roles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE, role text NOT NULL DEFAULT 'admin', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id,role));
+GRANT SELECT ON public.user_roles TO authenticated; GRANT ALL ON public.user_roles TO service_role;
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.user_roles(user_id,role) SELECT id,'admin' FROM public.profiles WHERE role='admin' ON CONFLICT DO NOTHING;
+INSERT INTO public.user_roles(user_id,role) SELECT id,'admin' FROM auth.users WHERE lower(email)='sageoutreach3@gmail.com' AND email_confirmed_at IS NOT NULL ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION public.is_admin(user_id uuid DEFAULT auth.uid()) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS(SELECT 1 FROM public.user_roles r WHERE r.user_id=$1 AND r.role='admin') $$;
+CREATE POLICY "Read own role or admin" ON public.user_roles FOR SELECT TO authenticated USING (user_id=auth.uid() OR public.is_admin());
+CREATE OR REPLACE FUNCTION public.bootstrap_sage_admin() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN IF lower(NEW.email)='sageoutreach3@gmail.com' AND NEW.email_confirmed_at IS NOT NULL THEN INSERT INTO public.user_roles(user_id,role) VALUES(NEW.id,'admin') ON CONFLICT DO NOTHING; END IF; RETURN NEW; END $$;
+CREATE TRIGGER sage_admin_on_confirmation AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users FOR EACH ROW EXECUTE FUNCTION public.bootstrap_sage_admin();
+CREATE OR REPLACE FUNCTION public.add_sage_admin(admin_email text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE target uuid; BEGIN IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin access required'; END IF; IF length(admin_email)>255 OR admin_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN RAISE EXCEPTION 'Invalid email'; END IF; SELECT id INTO target FROM auth.users WHERE lower(email)=lower(trim(admin_email)) AND email_confirmed_at IS NOT NULL; IF target IS NULL THEN RAISE EXCEPTION 'This person must sign up and confirm their email first'; END IF; INSERT INTO public.user_roles(user_id,role) VALUES(target,'admin') ON CONFLICT DO NOTHING; END $$;
+REVOKE ALL ON FUNCTION public.add_sage_admin(text) FROM public,anon; GRANT EXECUTE ON FUNCTION public.add_sage_admin(text) TO authenticated;
+CREATE TABLE public.tutor_applications (id uuid PRIMARY KEY, full_name text NOT NULL, email text NOT NULL, city text NOT NULL, state text NOT NULL, country text NOT NULL, school text, interests text NOT NULL, subjects text NOT NULL, availability text NOT NULL, additional_info text, evidence jsonb NOT NULL DEFAULT '[]', status text NOT NULL DEFAULT 'Pending', internal_notes text, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT INSERT ON public.tutor_applications TO anon,authenticated; GRANT SELECT,UPDATE ON public.tutor_applications TO authenticated; GRANT ALL ON public.tutor_applications TO service_role;
+ALTER TABLE public.tutor_applications ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public submit pending application" ON public.tutor_applications FOR INSERT TO anon,authenticated WITH CHECK (status='Pending' AND internal_notes IS NULL);
+CREATE POLICY "Admins read applications" ON public.tutor_applications FOR SELECT TO authenticated USING(public.is_admin());
+CREATE POLICY "Admins review applications" ON public.tutor_applications FOR UPDATE TO authenticated USING(public.is_admin()) WITH CHECK(public.is_admin());
+CREATE INDEX tutor_applications_status_created ON public.tutor_applications(status,created_at DESC);
+CREATE TABLE public.volunteer_hours (id uuid PRIMARY KEY, user_id uuid NOT NULL DEFAULT auth.uid(), volunteer_name text NOT NULL, activity_title text NOT NULL, description text NOT NULL, people_impacted integer NOT NULL, start_date date NOT NULL, end_date date NOT NULL, total_hours numeric NOT NULL, supervisor_name text NOT NULL, supervisor_email text NOT NULL, evidence jsonb NOT NULL, signoff jsonb NOT NULL, status text NOT NULL DEFAULT 'Pending', review_comment text, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT,INSERT,UPDATE ON public.volunteer_hours TO authenticated; GRANT ALL ON public.volunteer_hours TO service_role;
+ALTER TABLE public.volunteer_hours ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Owner or admin reads hours" ON public.volunteer_hours FOR SELECT TO authenticated USING(user_id=auth.uid() OR public.is_admin());
+CREATE POLICY "Owner submits hours" ON public.volunteer_hours FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid() AND status='Pending' AND review_comment IS NULL);
+CREATE POLICY "Owner edits pending or admin reviews" ON public.volunteer_hours FOR UPDATE TO authenticated USING((user_id=auth.uid() AND status='Pending') OR public.is_admin()) WITH CHECK((user_id=auth.uid() AND status='Pending') OR public.is_admin());
+CREATE INDEX volunteer_hours_owner_created ON public.volunteer_hours(user_id,created_at DESC); CREATE INDEX volunteer_hours_status_created ON public.volunteer_hours(status,created_at DESC);
+CREATE OR REPLACE FUNCTION public.validate_portal_submission() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE f jsonb; file_bucket text; file_path text; actual_type text; actual_size bigint; BEGIN
+ IF TG_TABLE_NAME='tutor_applications' THEN
+ IF length(trim(NEW.full_name)) NOT BETWEEN 2 AND 100 OR length(NEW.email)>255 OR NEW.email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' OR length(trim(NEW.city)) NOT BETWEEN 1 AND 100 OR length(trim(NEW.state)) NOT BETWEEN 1 AND 100 OR length(trim(NEW.country)) NOT BETWEEN 1 AND 100 OR length(trim(NEW.interests)) NOT BETWEEN 1 AND 2000 OR length(trim(NEW.subjects)) NOT BETWEEN 1 AND 2000 OR length(trim(NEW.availability)) NOT BETWEEN 1 AND 2000 OR coalesce(length(NEW.school),0)>200 OR coalesce(length(NEW.additional_info),0)>3000 OR coalesce(length(NEW.internal_notes),0)>3000 OR NEW.status NOT IN ('Pending','Accepted','Rejected') THEN RAISE EXCEPTION 'Invalid application fields'; END IF;
+ IF TG_OP='INSERT' AND (NEW.status<>'Pending' OR NEW.internal_notes IS NOT NULL) THEN RAISE EXCEPTION 'Applications must start pending'; END IF;
+ file_bucket:='tutor-evidence';
+ ELSE
+ IF TG_OP='UPDATE' AND (NEW.user_id<>OLD.user_id OR NEW.created_at<>OLD.created_at) THEN RAISE EXCEPTION 'Cannot change request owner or submission date'; END IF;
+ IF TG_OP='UPDATE' AND NOT public.is_admin() AND (OLD.status<>'Pending' OR NEW.status<>OLD.status OR NEW.review_comment IS DISTINCT FROM OLD.review_comment) THEN RAISE EXCEPTION 'Only pending activity details can be edited'; END IF;
+ IF length(trim(NEW.volunteer_name)) NOT BETWEEN 2 AND 100 OR length(trim(NEW.activity_title)) NOT BETWEEN 1 AND 200 OR length(trim(NEW.description)) NOT BETWEEN 1 AND 3000 OR NEW.people_impacted<0 OR NEW.people_impacted>1000000 OR NEW.end_date<NEW.start_date OR NEW.total_hours<=0 OR NEW.total_hours>10000 OR NEW.total_hours='NaN'::numeric OR length(trim(NEW.supervisor_name)) NOT BETWEEN 2 AND 200 OR length(NEW.supervisor_email)>255 OR NEW.supervisor_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' OR NEW.status NOT IN ('Pending','Approved','Rejected') OR coalesce(length(NEW.review_comment),0)>3000 THEN RAISE EXCEPTION 'Invalid hours fields'; END IF;
+ IF NEW.status<>'Pending' AND length(trim(coalesce(NEW.review_comment,'')))=0 THEN RAISE EXCEPTION 'A review comment is required'; END IF;
+ IF jsonb_typeof(NEW.signoff)<>'object' OR NEW.signoff->>'path' IS NULL THEN RAISE EXCEPTION 'Signed sign-off is required'; END IF;
+ file_path:=NEW.signoff->>'path'; IF file_path NOT LIKE NEW.user_id::text||'/'||NEW.id::text||'/%' THEN RAISE EXCEPTION 'Invalid sign-off path'; END IF;
+ SELECT metadata->>'mimetype',(metadata->>'size')::bigint INTO actual_type,actual_size FROM storage.objects WHERE bucket_id='volunteer-signoffs' AND name=file_path;
+ IF actual_type IS NULL OR actual_type NOT IN ('application/pdf','image/jpeg','image/png') OR actual_size>10485760 THEN RAISE EXCEPTION 'Invalid signed form'; END IF;
+ file_bucket:='volunteer-evidence';
+ END IF;
+ IF jsonb_typeof(NEW.evidence)<>'array' OR jsonb_array_length(NEW.evidence)>10 OR (TG_TABLE_NAME='volunteer_hours' AND jsonb_array_length(NEW.evidence)=0) THEN RAISE EXCEPTION 'Provide up to 10 evidence files'; END IF;
+ FOR f IN SELECT value FROM jsonb_array_elements(NEW.evidence) LOOP
+ file_path:=f->>'path'; IF file_path IS NULL OR length(coalesce(f->>'name','')) NOT BETWEEN 1 AND 255 OR (TG_TABLE_NAME='tutor_applications' AND file_path NOT LIKE NEW.id::text||'/%') OR (TG_TABLE_NAME='volunteer_hours' AND file_path NOT LIKE NEW.user_id::text||'/'||NEW.id::text||'/%') THEN RAISE EXCEPTION 'Invalid evidence path'; END IF;
+ SELECT metadata->>'mimetype',(metadata->>'size')::bigint INTO actual_type,actual_size FROM storage.objects WHERE bucket_id=file_bucket AND name=file_path;
+ IF actual_type IS NULL OR actual_size<=0 OR (file_bucket='tutor-evidence' AND (actual_type NOT IN ('application/pdf','image/jpeg','image/png') OR actual_size>10485760)) OR (file_bucket='volunteer-evidence' AND (actual_type NOT IN ('image/jpeg','image/png','video/mp4','video/quicktime') OR actual_size>CASE WHEN actual_type LIKE 'video/%' THEN 52428800 ELSE 10485760 END)) THEN RAISE EXCEPTION 'Invalid evidence file'; END IF;
+ END LOOP;
+ NEW.updated_at:=now(); RETURN NEW; END $$;
+CREATE TRIGGER validate_tutor_application BEFORE INSERT OR UPDATE ON public.tutor_applications FOR EACH ROW EXECUTE FUNCTION public.validate_portal_submission();
+CREATE TRIGGER validate_volunteer_hours BEFORE INSERT OR UPDATE ON public.volunteer_hours FOR EACH ROW EXECUTE FUNCTION public.validate_portal_submission();
+CREATE TRIGGER user_roles_updated BEFORE UPDATE ON public.user_roles FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+CREATE POLICY "Public upload tutor evidence without read access" ON storage.objects FOR INSERT TO anon,authenticated WITH CHECK(bucket_id='tutor-evidence' AND name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.(pdf|jpg|png)$');
+CREATE POLICY "Admins read tutor evidence" ON storage.objects FOR SELECT TO authenticated USING(bucket_id='tutor-evidence' AND public.is_admin());
+CREATE POLICY "Volunteer upload own evidence" ON storage.objects FOR INSERT TO authenticated WITH CHECK(bucket_id IN ('volunteer-evidence','volunteer-signoffs') AND (storage.foldername(name))[1]=auth.uid()::text AND (storage.foldername(name))[2] ~ '^[0-9a-f-]{36}$' AND NOT EXISTS(SELECT 1 FROM public.volunteer_hours h WHERE h.id::text=(storage.foldername(name))[2] AND h.status<>'Pending'));
+CREATE POLICY "Read own volunteer files or admin" ON storage.objects FOR SELECT TO authenticated USING(bucket_id IN ('volunteer-evidence','volunteer-signoffs') AND ((storage.foldername(name))[1]=auth.uid()::text OR public.is_admin()));

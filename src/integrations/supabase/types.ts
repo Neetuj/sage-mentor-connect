@@ -499,6 +499,64 @@ export type Database = {
         }
         Relationships: []
       }
+      tutor_applications: {
+        Row: {
+          additional_info: string | null
+          availability: string
+          city: string
+          country: string
+          created_at: string
+          email: string
+          evidence: NonNullable<Json>
+          full_name: string
+          id: string
+          interests: string
+          internal_notes: string | null
+          school: string | null
+          state: string
+          status: string
+          subjects: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          additional_info?: string | null
+          availability: string
+          city: string
+          country: string
+          created_at?: string
+          email: string
+          evidence?: NonNullable<Json>
+          full_name: string
+          id: string
+          interests: string
+          internal_notes?: string | null
+          school?: string | null
+          state: string
+          status?: string
+          subjects: string
+          updated_at?: string
+        }
+        Update: {
+          additional_info?: string | null
+          availability?: string
+          city?: string
+          country?: string
+          created_at?: string
+          email?: string
+          evidence?: NonNullable<Json>
+          full_name?: string
+          id?: string
+          interests?: string
+          internal_notes?: string | null
+          school?: string | null
+          state?: string
+          status?: string
+          subjects?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       tutors: {
         Row: {
           availability: boolean
@@ -548,11 +606,98 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      volunteer_hours: {
+        Row: {
+          activity_title: string
+          created_at: string
+          description: string
+          end_date: string
+          evidence: NonNullable<Json>
+          id: string
+          people_impacted: number
+          review_comment: string | null
+          signoff: NonNullable<Json>
+          start_date: string
+          status: string
+          supervisor_email: string
+          supervisor_name: string
+          total_hours: number
+          updated_at: string
+          user_id: string
+          volunteer_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity_title: string
+          created_at?: string
+          description: string
+          end_date: string
+          evidence: NonNullable<Json>
+          id: string
+          people_impacted: number
+          review_comment?: string | null
+          signoff: NonNullable<Json>
+          start_date: string
+          status?: string
+          supervisor_email: string
+          supervisor_name: string
+          total_hours: number
+          updated_at?: string
+          user_id?: string
+          volunteer_name: string
+        }
+        Update: {
+          activity_title?: string
+          created_at?: string
+          description?: string
+          end_date?: string
+          evidence?: NonNullable<Json>
+          id?: string
+          people_impacted?: number
+          review_comment?: string | null
+          signoff?: NonNullable<Json>
+          start_date?: string
+          status?: string
+          supervisor_email?: string
+          supervisor_name?: string
+          total_hours?: number
+          updated_at?: string
+          user_id?: string
+          volunteer_name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      add_sage_admin: { Args: { admin_email: string }; Returns: undefined }
       is_admin: { Args: { user_id?: string }; Returns: boolean }
     }
     Enums: {
