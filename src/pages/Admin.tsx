@@ -31,8 +31,8 @@ const Admin = () => {
         <Route path="/team" element={<AdminTeam />} />
         <Route path="/schedule" element={<AdminSchedule />} />
         <Route path="/partners" element={<AdminPartners />} />
-        <Route path="/tutor-applications" element={<AdminPortalReview kind="tutors" />} />
-        <Route path="/hours-requests" element={<AdminPortalReview kind="hours" />} />
+        <Route path="/tutor-applications" element={<AdminPortalReview key="tutors" kind="tutors" />} />
+        <Route path="/hours-requests" element={<AdminPortalReview key="hours" kind="hours" />} />
         <Route path="/access" element={<AdminAccess />} />
       </Routes>
     </AdminLayout>
