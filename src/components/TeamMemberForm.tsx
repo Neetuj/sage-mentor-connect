@@ -55,26 +55,20 @@ const TeamMemberForm = ({ onMemberAdded, editingMember, onCancelEdit }: TeamMemb
       location: formData.location,
       latitude: parseFloat(formData.latitude),
       longitude: parseFloat(formData.longitude),
-      email: formData.email || null,
       school: formData.school || null,
       profile_image_url: formData.profile_image_url,
     };
 
     try {
+      const { error } = await supabase.rpc("save_team_member", {
+        member_id: editingMember?.id ?? null,
+        member_data: memberData,
+        contact_email: formData.email || null,
+      });
+      if (error) throw error;
       if (editingMember) {
-        const { error } = await supabase
-          .from("team_members")
-          .update(memberData)
-          .eq("id", editingMember.id);
-
-        if (error) throw error;
         toast.success("Team member updated successfully");
       } else {
-        const { error } = await supabase
-          .from("team_members")
-          .insert([memberData]);
-
-        if (error) throw error;
         toast.success("Team member added successfully");
       }
 
@@ -200,7 +194,7 @@ const TeamMemberForm = ({ onMemberAdded, editingMember, onCancelEdit }: TeamMemb
             </div>
 
             <div>
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email (admins only)</Label>
               <Input
                 id="email"
                 type="email"

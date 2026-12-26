@@ -417,11 +417,40 @@ export type Database = {
         }
         Relationships: []
       }
+      team_member_contacts: {
+        Row: {
+          created_at: string
+          email: string | null
+          member_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          member_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          member_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_member_contacts_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_members: {
         Row: {
           bio: string | null
           created_at: string
-          email: string | null
           id: string
           latitude: number
           location: string
@@ -436,7 +465,6 @@ export type Database = {
         Insert: {
           bio?: string | null
           created_at?: string
-          email?: string | null
           id?: string
           latitude: number
           location: string
@@ -450,7 +478,6 @@ export type Database = {
         Update: {
           bio?: string | null
           created_at?: string
-          email?: string | null
           id?: string
           latitude?: number
           location?: string
@@ -695,49 +722,7 @@ export type Database = {
       }
     }
     Views: {
-      public_team_members: {
-        Row: {
-          bio: string | null
-          created_at: string | null
-          id: string | null
-          latitude: number | null
-          location: string | null
-          longitude: number | null
-          name: string | null
-          profile_image_url: string | null
-          role: string | null
-          school: string | null
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          bio?: string | null
-          created_at?: string | null
-          id?: string | null
-          latitude?: number | null
-          location?: string | null
-          longitude?: number | null
-          name?: string | null
-          profile_image_url?: string | null
-          role?: string | null
-          school?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          bio?: string | null
-          created_at?: string | null
-          id?: string | null
-          latitude?: number | null
-          location?: string | null
-          longitude?: number | null
-          name?: string | null
-          profile_image_url?: string | null
-          role?: string | null
-          school?: string | null
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
       add_sage_admin: { Args: { admin_email: string }; Returns: undefined }
@@ -750,6 +735,10 @@ export type Database = {
           >
         }
         Returns: boolean
+      }
+      save_team_member: {
+        Args: { contact_email?: string; member_data: Json; member_id: string }
+        Returns: string
       }
     }
     Enums: {

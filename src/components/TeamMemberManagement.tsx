@@ -31,11 +31,14 @@ const TeamMemberManagement = ({ onMemberDeleted, onEditMember }: TeamMemberManag
     queryFn: async () => {
       const { data, error } = await supabase
         .from("team_members")
-        .select("*")
+        .select("*, team_member_contacts(email)")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return data;
+      return data.map(({ team_member_contacts, ...member }) => ({
+        ...member,
+        email: team_member_contacts?.email ?? null,
+      }));
     },
   });
 

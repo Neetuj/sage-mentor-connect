@@ -16,7 +16,6 @@ interface TeamMember {
   latitude: number;
   longitude: number;
   profile_image_url: string | null;
-  email: string | null;
   school: string | null;
 }
 
@@ -176,7 +175,6 @@ const TeamMap = () => {
           <p style="margin: 4px 0; color: #6b8e7d; font-weight: 600;">${member.role}</p>
           ${member.school ? `<p style="margin: 4px 0; font-size: 0.9em; color: #666;"><strong>School:</strong> ${member.school}</p>` : ''}
           <p style="margin: 4px 0; font-size: 0.9em; color: #666;"><strong>Location:</strong> ${member.location}</p>
-          ${member.email ? `<p style="margin: 8px 0 0 0; font-size: 0.9em;"><a href="mailto:${member.email}" style="color: #4a7c59; text-decoration: underline;">${member.email}</a></p>` : ''}
         </div>
       `;
 
