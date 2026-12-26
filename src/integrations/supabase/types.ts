@@ -695,7 +695,49 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_team_members: {
+        Row: {
+          bio: string | null
+          created_at: string | null
+          id: string | null
+          latitude: number | null
+          location: string | null
+          longitude: number | null
+          name: string | null
+          profile_image_url: string | null
+          role: string | null
+          school: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          created_at?: string | null
+          id?: string | null
+          latitude?: number | null
+          location?: string | null
+          longitude?: number | null
+          name?: string | null
+          profile_image_url?: string | null
+          role?: string | null
+          school?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string | null
+          id?: string | null
+          latitude?: number | null
+          location?: string | null
+          longitude?: number | null
+          name?: string | null
+          profile_image_url?: string | null
+          role?: string | null
+          school?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       add_sage_admin: { Args: { admin_email: string }; Returns: undefined }
