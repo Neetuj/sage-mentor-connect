@@ -1,7 +1,8 @@
 # Current work
 
-- Done: Change Isabel’s founder focus to Mechanical and Aerospace Engineering without changing other founder content or presentation.
-- Done: Add the dedicated tutor application and private evidence uploads, with admin review, status filters, decisions, and internal notes.
-- Done: Add the volunteer hours portal, private evidence and signed sign-off uploads, blank PDF template, owner-only pending edits, and admin approval with approved-hour totals.
-- Done: Replace profile-based admin roles with protected user_roles, preserve existing admin access, and add admin invitations/assignment.
-- Unchecked live signed-in flows: Supabase is user-managed and a test sign-in session cannot be supplied here. Approval, pending-only edits, and totals passed mocked screen tests; public navigation and the PDF download passed browser checks.
+- Done: Restrict public site settings to the seminar visibility setting and validate public form submissions in their access policy.
+- Done: Nine live unsigned validation checks and all 12 existing tests passed; the re-scan no longer detects the submission or settings findings.
+- Awaiting owner approval: Hide public team contact emails or retain their intentional public contact use.
+- Awaiting owner approval: Require sign-in for tutor evidence uploads; the existing public application allows unsigned applicants.
+- Done: Retain intentional public seminar listings and dismiss only their selected false-positive finding.
+- Scope: Do not fix or ignore findings outside the five selected findings.

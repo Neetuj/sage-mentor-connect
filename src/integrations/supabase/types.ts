@@ -384,8 +384,9 @@ export type Database = {
           parent_email: string | null
           school: string | null
           state: string | null
+          is_valid_public_submission: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "is_valid_public_submission"
         Insert: {
           additional_info?: string | null
           city?: string | null
@@ -699,6 +700,15 @@ export type Database = {
     Functions: {
       add_sage_admin: { Args: { admin_email: string }; Returns: undefined }
       is_admin: { Args: { user_id?: string }; Returns: boolean }
+      is_valid_public_submission: {
+        Args: {
+          s: Omit<
+            Database["public"]["Tables"]["submissions"]["Row"],
+            Database["public"]["Tables"]["submissions"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
